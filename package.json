@@ -1,0 +1,13 @@
+{
+  "name": "smart-wifi-manager-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Thin Android wrapper: opens the Smart WiFi Manager panel, so only static/index.html needs to change.",
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

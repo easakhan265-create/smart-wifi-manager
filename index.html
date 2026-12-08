@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1218">
+<title>Smart WiFi Manager</title>
+<link rel="manifest" href="/static/manifest.json"><link rel="icon" href="/static/icon-192.png"><meta name="theme-color" content="#4f46e5">
+<style>
+  :root {
+    --bg:#0e1218; --bg2:#121821; --panel:#171e29; --panel2:#1e2633; --line:#263143; --line2:#35435a;
+    --txt:#e8edf5; --mut:#a3afc2; --dim:#707e94;
+    --acc:#7ea6ff; --acc2:#a99bff; --accsoft:#7ea6ff1f; --onacc:#08101f;
+    --ok:#3fdc8f; --oksoft:#3fdc8f1c; --bad:#ff6f6f; --badsoft:#ff6f6f1c; --warn:#ffbb55; --warnsoft:#ffbb551c;
+    --shadow:none; --r:12px;
+  }
+  :root[data-theme=light] {
+    --bg:#edf0f6; --bg2:#e3e8f0; --panel:#ffffff; --panel2:#f3f5fa; --line:#d8dee9; --line2:#c2cbdb;
+    --txt:#16202f; --mut:#546075; --dim:#8590a3; --acc:#2d58d6; --acc2:#6a4fd8; --accsoft:#2d58d61a; --onacc:#ffffff;
+    --ok:#12844a; --oksoft:#12844a16; --bad:#c9372f; --badsoft:#c9372f14; --warn:#a46500; --warnsoft:#a4650014; --shadow:none;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body { margin:0; font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif; color:var(--txt);
+    background:var(--bg); }
+  h1,h2,h3 { margin:0; font-weight:700; letter-spacing:-.01em; }
+  h2 { font-size:15px; font-weight:650; letter-spacing:0; color:var(--txt); } h3 { font-size:13px; color:var(--mut); font-weight:600; }
+  svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  [hidden] { display:none !important; }
+  .mut { color:var(--mut); } .dim { color:var(--dim); } .small { font-size:12px; } .mono { font-family:ui-monospace,Consolas,Menlo,monospace; }
+
+  /* ---------- buttons / inputs ---------- */
+  button { font:inherit; font-weight:600; border:0; border-radius:9px; padding:9px 14px; cursor:pointer; color:var(--onacc);
+    background:var(--acc); display:inline-flex; align-items:center; gap:8px; justify-content:center; transition:.15s; }
+  button:hover { filter:brightness(1.08); } button:active { transform:translateY(1px); } button:disabled { opacity:.55; cursor:wait; }
+  button.ghost { background:var(--panel2); color:var(--txt); border:1px solid var(--line2); }
+  button.danger { background:var(--bad); color:#fff; } button.good { background:var(--ok); color:#042014; }
+  button.soft-bad { background:var(--badsoft); color:var(--bad); } button.soft-ok { background:var(--oksoft); color:var(--ok); }
+  button.sm { padding:6px 10px; font-size:12px; border-radius:8px; } button.icon { padding:8px; }
+  label.f { display:block; font-size:12px; color:var(--mut); font-weight:600; margin:12px 0 5px; }
+  input,select,textarea { width:100%; font:inherit; color:var(--txt); background:var(--bg2); border:1px solid var(--line2); border-radius:6px; padding:10px 12px; outline:none; transition:.15s; }
+  input:focus,select:focus,textarea:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--accsoft); }
+  input[type=checkbox] { width:auto; accent-color:var(--acc); margin-right:8px; }
+  .chk { display:flex; align-items:center; font-size:13px; margin:10px 0; cursor:pointer; }
+
+  /* ---------- auth screens ---------- */
+  .auth { min-height:100%; display:grid; place-items:center; padding:20px; }
+  .auth-card { width:100%; max-width:410px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:30px; box-shadow:var(--shadow); }
+  .apk-dl { display:flex; align-items:center; gap:12px; padding:12px 14px; margin-top:14px; border:1px solid var(--line2); border-radius:10px; background:var(--panel2); color:var(--txt); text-decoration:none; }
+  .apk-dl:hover { border-color:var(--acc); } .apk-dl[hidden] { display:none; }
+  .apk-dl .t { font-weight:650; } .apk-dl .s { font-size:12px; color:var(--mut); } .apk-dl svg { width:22px; height:22px; flex:none; color:var(--acc); }
+  .logo { width:46px; height:46px; border-radius:8px; display:grid; place-items:center; color:var(--onacc); background:var(--acc); }
+  .logo svg { width:24px; height:24px; }
+  .auth-card h1 { font-size:22px; margin:18px 0 4px; }
+
+  /* ---------- app shell ---------- */
+  .shell { display:grid; grid-template-columns:240px 1fr; min-height:100%; }
+  aside { background:var(--bg2); border-right:1px solid var(--line); padding:18px 14px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; gap:6px; }
+  .brand { display:flex; align-items:center; gap:11px; padding:4px 8px 16px; } .brand b { font-size:16px; } .brand span { display:block; font-size:11px; color:var(--dim); }
+  .brand .logo { width:38px; height:38px; border-radius:6px; } .brand .logo svg { width:20px; height:20px; }
+  .navbtn { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:9px; color:var(--mut); cursor:pointer; font-weight:550; transition:.15s; }
+  .navbtn:hover { background:var(--panel); color:var(--txt); }
+  .navbtn.on { background:var(--accsoft); color:var(--acc); }
+  .navbtn .badge { margin-left:auto; font-size:11px; background:var(--bad); color:#fff; border-radius:20px; padding:0 7px; }
+  .side-foot { margin-top:auto; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+  main { padding:22px 28px 40px; max-width:1180px; width:100%; }
+  .topbar { display:flex; align-items:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+  .topbar h1 { font-size:22px; } .topbar .sub { color:var(--mut); font-size:13px; }
+  .spacer { flex:1; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:30px; font-size:12px; font-weight:600; border:1px solid var(--line2); background:var(--panel); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--dim); } .pill.ok { color:var(--ok); background:var(--oksoft); border-color:#2fd28a44; } .pill.ok .dot { background:var(--ok); box-shadow:0 0 0 0 #2fd28a99; animation:pulse 2s infinite; }
+  .pill.bad { color:var(--bad); background:var(--badsoft); border-color:#ff5d6c44; } .pill.bad .dot { background:var(--bad); } .pill.wait { color:var(--warn); background:var(--warnsoft); border-color:#ffb54744; } .pill.wait .dot { background:var(--warn); }
+  @keyframes pulse { 70% { box-shadow:0 0 0 7px #2fd28a00; } 100% { box-shadow:0 0 0 0 #2fd28a00; } }
+  .avatar { width:34px; height:34px; border-radius:50%; background:var(--acc); color:var(--onacc); display:grid; place-items:center; font-weight:700; font-size:13px; flex:none; }
+
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:18px; box-shadow:var(--shadow); margin-bottom:16px; }
+  .card-h { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; } .card-h .spacer { flex:1; }
+  .grid { display:grid; gap:16px; margin-bottom:16px; }
+  .g3 { grid-template-columns:repeat(3,1fr); } .g4 { grid-template-columns:repeat(4,1fr); } .g2 { grid-template-columns:2fr 1fr; } .g2e { grid-template-columns:1fr 1fr; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:16px 18px; box-shadow:var(--shadow); position:relative; overflow:hidden; }
+  
+  .stat .ic.bad { background:var(--badsoft); color:var(--bad); }
+  .stat .ic { width:36px; height:36px; border-radius:6px; display:grid; place-items:center; background:var(--accsoft); color:var(--acc); margin-bottom:12px; }
+  .stat .v { font-family:ui-monospace,Consolas,Menlo,monospace; font-size:28px; font-weight:700; letter-spacing:-.02em; line-height:1.1; } .stat .v small { font-size:13px; color:var(--mut); font-weight:600; }
+  .stat .l { color:var(--mut); font-size:12.5px; margin-top:3px; }
+  .bar { height:7px; background:var(--bg2); border-radius:6px; overflow:hidden; margin-top:10px; } .bar > div { height:100%; background:var(--acc); width:0; transition:width .5s; border-radius:6px; }
+
+  .legend { display:flex; gap:16px; font-size:12px; color:var(--mut); } .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; }
+
+  /* tables / device rows */
+  table { width:100%; border-collapse:collapse; } th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); font-weight:650; padding:8px 10px; border-bottom:1px solid var(--line); }
+  td { padding:11px 10px; border-bottom:1px solid var(--line); vertical-align:middle; } tr:last-child td { border-bottom:0; }
+  tbody tr:hover { background:var(--panel2); }
+  .devcell { display:flex; align-items:center; gap:12px; } .devico { width:38px; height:38px; border-radius:6px; display:grid; place-items:center; background:var(--accsoft); color:var(--acc); flex:none; }
+  .devcell.offl { opacity:.6; }
+  .devico.off { background:var(--badsoft); color:var(--bad); }
+  .tag { white-space:nowrap; display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:20px; font-size:11.5px; font-weight:650; }
+  .tag.a { background:var(--oksoft); color:var(--ok); } .tag.b { background:var(--badsoft); color:var(--bad); } .tag.s { background:var(--warnsoft); color:var(--warn); } .tag.n { background:var(--panel2); color:var(--mut); }
+  .switch { position:relative; width:44px; height:25px; flex:none; display:inline-block; } .switch input { opacity:0; width:0; height:0; position:absolute; }
+  .switch span { position:absolute; inset:0; background:var(--line2); border-radius:30px; cursor:pointer; transition:.2s; }
+  .switch span::after { content:""; position:absolute; width:19px; height:19px; left:3px; top:3px; border-radius:50%; background:#fff; transition:.2s; box-shadow:0 1px 4px #0005; }
+  .switch input:checked + span { background:var(--ok); } .switch input:checked + span::after { transform:translateX(19px); }
+  .switch input:disabled + span { opacity:.5; cursor:not-allowed; }
+  .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; } .toolbar input,.toolbar select { width:auto; min-width:150px; } .toolbar input[type=checkbox] { min-width:0; margin-right:6px; }
+  .search { position:relative; flex:1; min-width:180px; } .search svg { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--dim); } .search input { width:100%; padding-left:36px; }
+  .seg { display:inline-flex; background:var(--bg2); border:1px solid var(--line); border-radius:6px; padding:3px; } .seg button { background:transparent; color:var(--mut); padding:6px 12px; border-radius:8px; font-size:12.5px; } .seg button.on { background:var(--panel); color:var(--txt); box-shadow:0 1px 6px #0004; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; } .row > div { flex:1; min-width:140px; }
+  .msg { min-height:18px; font-size:13px; margin:8px 0 0; color:var(--bad); } .msg.ok { color:var(--ok); }
+  .note { display:flex; gap:12px; padding:12px 14px; border-radius:6px; background:var(--accsoft); color:var(--txt); font-size:13px; border:1px solid var(--line2); margin-bottom:14px; } .note svg { color:var(--acc); margin-top:2px; }
+  .note.warn { background:var(--warnsoft); border-color:#ffb54744; } .note.warn svg { color:var(--warn); } .note.bad { background:var(--badsoft); border-color:#ff5d6c44; } .note.bad svg { color:var(--bad); }
+  .empty { text-align:center; padding:36px 10px; color:var(--dim); } .empty svg { width:34px; height:34px; margin-bottom:8px; }
+
+  /* speed gauge */
+  .gauge-wrap { display:grid; place-items:center; padding:6px 0 4px; } .gauge { width:100%; max-width:360px; } .gauge text { fill:var(--txt); }
+  .minis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:10px; } .mini { background:var(--bg2); border:1px solid var(--line); border-radius:6px; padding:12px; text-align:center; } .mini b { font-size:20px; display:block; } .mini span { font-size:11.5px; color:var(--mut); }
+
+  /* traces */
+  .trace-list { font:12.5px/1.45 ui-monospace,Consolas,Menlo,monospace; max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:6px; background:var(--bg2); }
+  .tr { display:grid; grid-template-columns:78px 66px 1fr auto; gap:10px; padding:7px 12px; border-bottom:1px solid var(--line); align-items:start; } .tr:last-child { border-bottom:0; }
+  .tr:hover { background:var(--panel2); } .tr .t { color:var(--dim); } .tr .k { font-weight:700; }
+  .k.http { color:var(--ok); } .k.error { color:var(--bad); } .k.event { color:var(--acc); } .k.action { color:var(--warn); }
+  .tr .det { grid-column:3 / 5; color:var(--bad); word-break:break-word; }
+  .st { padding:0 7px; border-radius:6px; font-weight:700; } .st.ok { background:var(--oksoft); color:var(--ok); } .st.bad { background:var(--badsoft); color:var(--bad); }
+  pre.report { background:var(--bg2); border:1px solid var(--line); border-radius:6px; padding:14px; max-height:420px; overflow:auto; font:12px/1.5 ui-monospace,Consolas,Menlo,monospace; white-space:pre-wrap; word-break:break-word; margin:12px 0 0; }
+
+  dialog { background:var(--panel); color:var(--txt); border:1px solid var(--line2); border-radius:16px; padding:22px; width:min(460px,94vw); box-shadow:var(--shadow); } dialog::backdrop { background:#000a; backdrop-filter:blur(3px); }
+  .toasts { position:fixed; right:18px; bottom:18px; display:flex; flex-direction:column; gap:10px; z-index:99; }
+  .toast { background:var(--panel); border:1px solid var(--line2); border-left:4px solid var(--acc); padding:11px 16px; border-radius:6px; box-shadow:var(--shadow); max-width:340px; animation:up .25s; } .toast.ok { border-left-color:var(--ok); } .toast.bad { border-left-color:var(--bad); }
+  @keyframes up { from { transform:translateY(10px); opacity:0; } }
+  .skeleton { background:linear-gradient(90deg,var(--panel2),var(--line),var(--panel2)); background-size:200% 100%; animation:sh 1.2s infinite; border-radius:8px; height:16px; } @keyframes sh { to { background-position:-200% 0; } }
+
+
+  /* ---------- Smart WiFi Manager ---------- */
+  .wm-top { display:flex; gap:22px; align-items:center; flex-wrap:wrap; }
+  .wm-count { font-size:44px; font-weight:700; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; }
+  .wm-count small { display:block; font-size:13px; color:var(--mut); font-weight:500; letter-spacing:0; margin-top:6px; }
+  .wm-chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:30px; font-size:12.5px; font-weight:600; background:var(--panel2); color:var(--mut); border:1px solid var(--line); cursor:pointer; font-family:inherit; }
+  .chip.on { background:var(--accsoft); color:var(--acc); border-color:transparent; }
+  .chip b { color:var(--txt); font-weight:700; } .chip.on b { color:inherit; }
+  .led { width:9px; height:9px; border-radius:50%; background:var(--dim); flex:none; }
+  .led.on { background:var(--ok); box-shadow:0 0 0 3px var(--oksoft); } .led.blk { background:var(--bad); box-shadow:0 0 0 3px var(--badsoft); } .led.sch { background:var(--warn); box-shadow:0 0 0 3px var(--warnsoft); }
+  .wm-group { margin-top:22px; } .wm-group:first-of-type { margin-top:14px; }
+  .wm-gh { display:flex; align-items:center; gap:9px; font-size:13px; font-weight:650; color:var(--mut); margin:0 4px 8px; }
+  .wm-gh span.n { font-weight:500; color:var(--dim); }
+  .wm-list { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; }
+  .dev { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; align-items:center; padding:13px 16px; border-bottom:1px solid var(--line); cursor:pointer; transition:background .12s; }
+  .dev:last-child { border-bottom:0; } .dev:hover { background:var(--panel2); } .dev:focus-visible { outline:2px solid var(--acc); outline-offset:-2px; }
+  .dev .tile { position:relative; width:42px; height:42px; border-radius:11px; display:grid; place-items:center; background:var(--panel2); color:var(--mut); }
+  .dev .tile .led { position:absolute; right:-3px; top:-3px; border:2px solid var(--panel); width:13px; height:13px; box-sizing:border-box; box-shadow:none; }
+  .dev:hover .tile { background:var(--panel); }
+  .dev.off .tile, .dev.off .nm { opacity:.55; }
+  .dev .nm { font-weight:650; display:flex; align-items:center; gap:8px; min-width:0; } .dev .nm > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dev .meta { font-size:12.5px; color:var(--mut); margin-top:2px; display:flex; gap:6px 12px; flex-wrap:wrap; }
+  .dev .meta .m { font-family:ui-monospace,Consolas,Menlo,monospace; font-size:11.5px; color:var(--dim); }
+  .dev .act { display:flex; align-items:center; gap:12px; }
+  .badge-new { font-size:11px; font-weight:700; padding:1px 8px; border-radius:20px; background:var(--accsoft); color:var(--acc); flex:none; }
+  .bed { display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--warn); background:var(--warnsoft); padding:3px 9px; border-radius:20px; font-weight:600; white-space:nowrap; }
+  .bed svg { width:13px; height:13px; }
+  .bed.now { background:var(--warn); color:#1a1200; }
+  .tl { list-style:none; margin:10px 0 0; padding:0; max-height:210px; overflow:auto; }
+  .tl li { display:flex; gap:10px; align-items:center; padding:6px 0; font-size:13px; border-bottom:1px dashed var(--line); } .tl li:last-child { border-bottom:0; }
+  .tl .t { margin-left:auto; color:var(--dim); font-size:12px; white-space:nowrap; }
+  .dl-head { display:flex; gap:14px; align-items:center; margin-bottom:6px; } .dl-head .tile { width:50px; height:50px; border-radius:13px; background:var(--panel2); display:grid; place-items:center; color:var(--mut); }
+  .dl-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0 4px; } .dl-stats div { background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:9px 10px; } .dl-stats b { display:block; font-size:15px; } .dl-stats span { font-size:11.5px; color:var(--mut); }
+  .dl-sec { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); } .dl-sec > h3 { margin-bottom:8px; }
+  dialog { width:min(460px,94vw); max-height:92vh; overflow:auto; }
+  @media (max-width:640px) { .dev { grid-template-columns:auto minmax(0,1fr) auto; padding:12px; gap:11px; } .dev .meta .m { display:none; } .dev .bed span { display:none; } .wm-count { font-size:36px; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+
+  /* ---------- Ping / WiFi ---------- */
+  .srvbox { margin-top:12px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--bg2); font-size:13px; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 16px; }
+  .srvbox span { display:block; font-size:11.5px; color:var(--dim); } .srvbox b { font-weight:650; word-break:break-word; }
+  .pg-live { display:flex; align-items:baseline; gap:8px; margin:16px 0 4px; } .pg-live b { font-size:44px; letter-spacing:-.03em; line-height:1; font-variant-numeric:tabular-nums; } .pg-live span { color:var(--mut); }
+  .pg-bars { display:flex; align-items:flex-end; gap:3px; height:64px; margin:12px 0 4px; padding:6px; background:var(--bg2); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .pg-bars i { flex:1; min-width:4px; max-width:26px; border-radius:3px 3px 0 0; background:var(--acc); } .pg-bars i.lost { background:var(--bad); height:100% !important; opacity:.35; } .pg-bars i.slow { background:var(--warn); }
+  .minis.five { grid-template-columns:repeat(5,1fr); } .minis.five .mini b { font-size:17px; }
+  .pg-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .pg-verdict { margin-top:12px; padding:12px 14px; border-radius:8px; font-size:13.5px; font-weight:600; background:var(--accsoft); }
+  .pg-verdict.ok { background:var(--oksoft); color:var(--ok); } .pg-verdict.bad { background:var(--badsoft); color:var(--bad); } .pg-verdict.warn { background:var(--warnsoft); color:var(--warn); }
+  .wf-card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin-bottom:14px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:16px; align-items:center; }
+  .wf-card .tile { width:48px; height:48px; border-radius:12px; display:grid; place-items:center; background:var(--accsoft); color:var(--acc); }
+  .wf-card.off .tile { background:var(--panel2); color:var(--dim); }
+  .wf-card h3 { color:var(--txt); font-size:16px; margin-bottom:4px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .wf-kv { display:flex; align-items:center; gap:6px 22px; flex-wrap:wrap; font-size:13px; color:var(--mut); } .wf-kv b { color:var(--txt); font-weight:650; word-break:break-all; }
+  .wf-key { font-family:ui-monospace,Consolas,Menlo,monospace; }
+  @media (max-width:640px) { .wf-card { grid-template-columns:auto minmax(0,1fr); } .wf-card .act { grid-column:1 / 3; } .minis.five { grid-template-columns:repeat(3,1fr); } .plan-edit input:first-child { grid-column:1 / 3; } }
+
+  .mobnav { display:none; }
+  @media (max-width:900px) {
+    .shell { grid-template-columns:1fr; } aside { display:none; } main { padding:16px 14px 96px; }
+    .g3 { grid-template-columns:1fr 1fr; } .g3 > :last-child { grid-column:1 / -1; } .g4 { grid-template-columns:1fr 1fr; } .g2,.g2e { grid-template-columns:1fr; } .minis { grid-template-columns:1fr 1fr; }
+    .mobnav { display:flex; position:fixed; left:0; right:0; bottom:0; background:var(--bg2); border-top:1px solid var(--line); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); z-index:50; gap:2px; overflow-x:auto; }
+    .mobnav .navbtn { flex-direction:column; gap:3px; font-size:10.5px; padding:7px 10px; min-width:62px; justify-content:center; border-radius:6px; } .mobnav .navbtn .badge { display:none; }
+    .tr { grid-template-columns:60px 1fr; } .tr .k { display:none; } .tr .det { grid-column:1 / 3; } th.hm,td.hm { display:none; }
+  }
+  @media (max-width:520px) { .g3 { gap:10px; } .g4 { grid-template-columns:1fr 1fr; gap:10px; } .stat .v { font-size:23px; } .topbar h1 { font-size:19px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M2 14.5a14 14 0 0 1 20 0M5.5 18a9 9 0 0 1 13 0M9 21.2a4 4 0 0 1 6 0" fill="none"/><circle cx="12" cy="22" r=".6"/><path d="M12 11V4M9 6l3-3 3 3" fill="none" opacity=".0"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M8 18h4M10 14v4"/><rect x="18" y="8" width="3.5" height="9" rx="1"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.5 18a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".7"/></symbol>
+  <symbol id="i-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M8 13V9M16 13V9M5 6a9 9 0 0 1 14 0"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-act" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v13M6 12l6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V7M6 12l6-6 6 6"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-lap" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19"/></symbol>
+  <symbol id="i-gen" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="10" rx="2"/><path d="M8 8V5M16 8V5M8 13h.01M12 13h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-ping" viewBox="0 0 24 24"><path d="M3 12h3l2.5-6 4 12 2.5-6H21"/><circle cx="12" cy="12" r="10" opacity=".25"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+</defs></svg>
+<template id="ic"><svg class="i"><use/></svg></template>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- ================= SETUP ================= -->
+<div id="setup" class="auth" hidden><div class="auth-card">
+  <div class="logo"><svg class="i"><use href="#i-wifi"/></svg></div>
+  <h1>Welcome — first-time setup</h1>
+  <p class="mut">Create the Admin first. Only people whose name, ID and PIN are added here will be able to sign in.</p>
+  <label class="f">Name</label><input id="s_name" placeholder="e.g. Ahmed">
+  <label class="f">ID</label><input id="s_id" placeholder="e.g. ahmed01" autocapitalize="off">
+  <label class="f">PIN / Password (at least 4)</label><input id="s_pin" type="password" onkeydown="if(event.key==='Enter')doSetup()">
+  <div class="msg" id="s_msg"></div>
+  <button style="width:100%;margin-top:8px" onclick="doSetup()">Create Admin</button>
+  <a class="apk-dl" data-apk hidden href="/download/smart-wifi-manager.apk" download="smart-wifi-manager.apk"><svg class="i"><use href="#i-dev"/></svg><div><div class="t">Download the Android app</div><div class="s" data-apk-size>Smart WiFi Manager (APK)</div></div></a>
+</div></div>
+
+<!-- ================= LOGIN ================= -->
+<div id="login" class="auth" hidden><div class="auth-card">
+  <div class="logo"><svg class="i"><use href="#i-wifi"/></svg></div>
+  <h1>Smart WiFi Manager</h1>
+  <p class="mut">Sign in with your ID and PIN.</p>
+  <label class="f">ID</label><input id="l_id" autocapitalize="off" autocomplete="username">
+  <label class="f">PIN / Password</label><input id="l_pin" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+  <div class="msg" id="l_msg"></div>
+  <button style="width:100%;margin-top:8px" onclick="doLogin()">Login</button>
+  <a class="apk-dl" data-apk hidden href="/download/smart-wifi-manager.apk" download="smart-wifi-manager.apk"><svg class="i"><use href="#i-dev"/></svg><div><div class="t">Download the Android app</div><div class="s" data-apk-size>Smart WiFi Manager (APK)</div></div></a>
+</div></div>
+
+<!-- ================= APP ================= -->
+<div id="main" class="shell" hidden>
+  <aside>
+    <div class="brand"><div class="logo"><svg class="i"><use href="#i-wifi"/></svg></div><div><b>Smart WiFi Manager</b><span>Home network control</span></div></div>
+    <div id="nav"></div>
+    <div class="side-foot">
+      <div style="display:flex;gap:10px;align-items:center"><div class="avatar" id="av"></div><div style="min-width:0"><div id="who_n" style="font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="small mut" id="who_r"></div></div></div>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="ghost sm" style="flex:1" onclick="logout()"><svg class="i"><use href="#i-out"/></svg>Logout</button><button class="ghost sm icon" onclick="toggleTheme()" title="Light / Dark"><svg class="i"><use href="#i-sun"/></svg></button></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div><h1 id="ptitle">Dashboard</h1><div class="sub" id="psub"></div></div>
+      <div class="spacer"></div>
+      <span class="pill wait" id="rpill"><span class="dot"></span><span id="rpill_t">Checking…</span></span>
+    </div>
+
+    <!-- HOME -->
+    <section id="t-home">
+      <div class="grid g3">
+        <div class="stat"><div class="ic"><svg class="i"><use href="#i-dev"/></svg></div><div class="v" id="h_count">–</div><div class="l">Online / total devices</div></div>
+        <div class="stat"><div class="ic"><svg class="i"><use href="#i-clock"/></svg></div><div class="v" id="h_up">–</div><div class="l" id="h_up_l">Router uptime</div></div>
+        <div class="stat"><div class="ic bad"><svg class="i"><use href="#i-shield"/></svg></div><div class="v" id="h_blk">–</div><div class="l">Blocked devices</div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <div class="card-h"><h2>Speed test</h2><div class="spacer"></div>
+            <div class="seg" id="spseg" role="tablist"><button data-m="laptop" class="on" title="From the laptop, multiple connections: real line speed">Laptop</button><button data-m="browser" title="Speed of the device the panel is open on">This device</button></div>
+            <select id="sp_sv" aria-label="Choose speed server" style="width:auto;max-width:190px" title="Which server to use"><option value="auto">Auto (fastest)</option></select>
+            <button id="sp_btn" onclick="runSpeed()"><svg class="i"><use href="#i-play"/></svg><span id="sp_btn_t">Start test</span></button></div>
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 300 180">
+              <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line2)" stroke-width="16" stroke-linecap="round"/>
+              <path id="g_arc" d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="url(#gg)" stroke-width="16" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="377" style="transition:stroke-dashoffset .3s"/>
+              <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs>
+              <text id="sp_now" x="150" y="128" text-anchor="middle" font-size="46" font-weight="750">0</text>
+              <text x="150" y="152" text-anchor="middle" font-size="13" style="fill:var(--mut)">Mbps</text>
+            </svg>
+          </div>
+          <div class="small mut" style="text-align:center" id="sp_phase">Ready</div>
+          <div class="bar"><div id="sp_bar"></div></div>
+          <div class="minis">
+            <div class="mini"><b id="sp_ping">–</b><span>Ping (ms)</span></div><div class="mini"><b id="sp_jit">–</b><span>Jitter (ms)</span></div>
+            <div class="mini"><b id="sp_dl">–</b><span>Download</span></div><div class="mini"><b id="sp_ul">–</b><span>Upload</span></div>
+          </div>
+          <div id="sp_conn" class="srvbox" hidden></div>
+          <div id="sp_srv" class="small dim" style="margin-top:10px"></div>
+          <div class="msg" id="sp_msg"></div>
+        </div>
+        <div class="card"><div class="card-h"><h2>Previous tests</h2></div><table><thead><tr><th>Time</th><th>Test</th><th>Down</th><th>Up</th></tr></thead><tbody id="sp_hist"></tbody></table></div>
+      </div>
+      <div class="grid g2e">
+        <div class="card"><div class="card-h"><h2>Devices</h2><div class="spacer"></div><button class="ghost sm" onclick="goTab('devices')">View all</button></div><div id="h_devs"></div></div>
+        <div class="card"><div class="card-h"><h2>Recent activity</h2><div class="spacer"></div><button class="ghost sm" onclick="goTab('log')">View all</button></div><div id="h_act"></div></div>
+      </div>
+      <a class="apk-dl" data-apk hidden href="/download/smart-wifi-manager.apk" download="smart-wifi-manager.apk"><svg class="i"><use href="#i-dev"/></svg><div><div class="t">Download the Android app</div><div class="s" data-apk-size>Smart WiFi Manager (APK)</div></div></a>
+      </section>
+
+    <!-- DEVICES -->
+    <section id="t-devices" hidden>
+      <div class="card">
+        <div class="wm-top">
+          <div class="wm-count"><span id="wm_n">–</span><small id="wm_l">devices online</small></div>
+          <div class="wm-chips" id="dseg">
+            <button class="chip on" data-f="all"><b id="c_all">0</b> All</button>
+            <button class="chip" data-f="online"><span class="led on"></span><b id="c_on">0</b> Online</button>
+            <button class="chip" data-f="blocked"><span class="led blk"></span><b id="c_blk">0</b> Blocked</button>
+            <button class="chip" data-f="offline"><span class="led"></span><b id="c_off">0</b> Offline</button>
+          </div>
+        </div>
+        <div class="toolbar" style="margin:16px 0 0">
+          <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="dq" placeholder="Search by name, IP or MAC" oninput="renderDevices()" aria-label="Search devices"></div>
+        </div>
+      </div>
+      <div id="d_note"></div>
+      <div id="devs"></div>
+      <div class="msg" id="d_msg"></div>
+    </section>
+
+
+    <!-- PING -->
+    <section id="t-ping" hidden>
+      <div class="grid g2">
+        <div class="card">
+          <div class="card-h"><h2>Ping</h2></div>
+          <div class="row">
+            <div style="flex:3"><label class="f" style="margin-top:0">Host, IP ya device</label><input id="pg_host" placeholder="google.com, 8.8.8.8 ya 192.168.1.5" autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')pingGo()"></div>
+            <div style="flex:1"><label class="f" style="margin-top:0">Count</label><select id="pg_n"><option>4</option><option selected>6</option><option>10</option><option>20</option></select></div>
+            <div style="flex:0"><button id="pg_btn" onclick="pingGo()"><svg class="i"><use href="#i-play"/></svg><span id="pg_btn_t">Ping</span></button></div>
+          </div>
+          <div class="pg-chips" id="pg_chips"></div>
+          <div class="toolbar" style="margin:12px 0 0"><select id="pg_dev" aria-label="Choose device" style="width:100%"><option value="">Or choose one of your devices…</option></select></div>
+          <div class="pg-live"><b id="pg_now">–</b><span>ms</span><span style="margin-left:auto" id="pg_host_t"></span></div>
+          <div class="pg-bars" id="pg_bars" aria-hidden="true"></div>
+          <div class="minis five">
+            <div class="mini"><b id="pg_min">–</b><span>Minimum</span></div><div class="mini"><b id="pg_avg">–</b><span>Average</span></div><div class="mini"><b id="pg_max">–</b><span>Maximum</span></div>
+            <div class="mini"><b id="pg_loss">–</b><span>Loss %</span></div><div class="mini"><b id="pg_jit">–</b><span>Jitter</span></div>
+          </div>
+          <div class="msg" id="pg_msg"></div>
+          
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Quick check</h2><div class="spacer"></div><button id="qc_btn" class="ghost sm" onclick="quickCheck()">Run</button></div>
+          
+          <table><thead><tr><th>Target</th><th>Average</th><th>Loss</th><th></th></tr></thead><tbody id="qc_rows"><tr><td colspan="4"><div class="empty"><div>Press "Run"</div></div></td></tr></tbody></table>
+          <div class="pg-verdict" id="qc_verdict" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WIFI (Admin only) -->
+    <section id="t-wifi" hidden>
+      <div id="wf_body">
+        <div class="note warn"><svg class="i"><use href="#i-info"/></svg><div>As soon as you change the WiFi <b>name or password</b>, every device connected to this WiFi (including yours) will be disconnected and must reconnect with the new name/password. Type the password carefully: a wrong password can make it hard to reconnect.</div></div>
+        <div id="wf_list"></div>
+        <div class="msg" id="wf_msg"></div>
+      </div>
+    </section>
+
+    <section id="t-router" hidden>
+      <div id="router_member" class="note"><svg class="i"><use href="#i-info"/></svg><div>Only the Admin can change router settings.</div></div>
+      <div class="grid g2e" id="router_admin">
+        <div class="card">
+          <div class="card-h"><h2>Router connection</h2></div>
+          <div class="note"><svg class="i"><use href="#i-info"/></svg><div>The router IP and its admin username/password. The password is stored encrypted on this laptop only.</div></div>
+          <label class="f">Router type</label><select id="r_driver"></select>
+          <label class="f">Router IP</label><input id="r_ip" placeholder="192.168.100.1">
+          <div class="row"><div><label class="f">Username</label><input id="r_user" placeholder="admin / root" autocapitalize="off"></div><div><label class="f">Password</label><input id="r_pass" type="password"></div></div>
+          <div class="msg" id="r_msg"></div>
+          <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap"><button id="r_btn" onclick="routerConnect()">Connect</button><button class="ghost" onclick="routerDisconnect()">Disconnect</button></div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-h"><h2>Restart router</h2></div>
+            <p class="small mut" style="margin-top:0">Restarting cuts everyone's internet for 1–2 minutes.</p>
+            <button class="danger" id="rs_btn" onclick="routerRestart()">Restart router</button><div class="msg" id="rs_msg"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>What this router supports</h2></div>
+            <div id="caps"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARENTAL -->
+    <section id="t-parental" hidden>
+      <div class="card" id="par_users">
+        <div class="card-h"><h2>Panel users</h2></div>
+        
+        <div style="overflow-x:auto"><table><thead><tr><th>Naam</th><th>ID</th><th>Role</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
+        <h3 style="margin:18px 0 0">Add new user</h3>
+        <div class="row">
+          <div><label class="f">Name</label><input id="u_name"></div><div><label class="f">ID</label><input id="u_id" autocapitalize="off"></div>
+          <div><label class="f">PIN</label><input id="u_pin" type="password"></div>
+          <div><label class="f">Role</label><select id="u_role"><option value="member">Member (block/unblock, speed test)</option><option value="admin">Admin (everything)</option></select></div>
+          <div style="flex:0"><button onclick="addUser()">Add</button></div>
+        </div>
+        <div class="msg" id="u_msg"></div>
+      </div>
+      <div class="note" id="par_lock"><svg class="i"><use href="#i-info"/></svg><div>Only the Admin can manage users.</div></div>
+      <div class="card">
+        <div class="card-h"><h2>Bedtime schedules</h2></div>
+        
+        <div id="sched"></div>
+      </div>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section id="t-log" hidden>
+      <div class="card"><div class="card-h"><h2>Who changed what</h2></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Time</th><th>Who</th><th>What</th></tr></thead><tbody id="logrows"></tbody></table></div></div>
+    </section>
+
+    <!-- TRACES -->
+    <section id="t-traces" hidden>
+      <div class="card">
+        <div class="card-h"><h2>Router traces</h2><span class="small mut">Everything exchanged with the router, errors and actions — passwords are never recorded.</span></div>
+        <div class="toolbar">
+          <div class="seg" id="tseg"><button data-k="all" class="on">All</button><button data-k="http">HTTP</button><button data-k="error">Errors</button><button data-k="event">Events</button><button data-k="action">Actions</button></div>
+          <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="tq" placeholder="Filter…" oninput="renderTraces()"></div>
+          <label class="chk" style="margin:0"><input type="checkbox" id="tlive" checked>Live</label>
+          <button class="ghost sm" onclick="dlTraces()"><svg class="i"><use href="#i-dl"/></svg>Download</button>
+          <button class="soft-bad sm" onclick="clearTraces()"><svg class="i"><use href="#i-trash"/></svg>Clear</button>
+        </div>
+        <div class="trace-list" id="tlist"></div>
+        <div class="small dim" id="tcount" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Router diagnostics</h2><div class="spacer"></div>
+          <button class="ghost sm" id="dg_copy" onclick="copyDiag()" hidden><svg class="i"><use href="#i-copy"/></svg>Copy</button>
+          <button class="ghost sm" id="dg_dl" onclick="dlDiag()" hidden><svg class="i"><use href="#i-dl"/></svg>Save</button>
+          <button id="dg_btn" onclick="runDiag()"><svg class="i"><use href="#i-play"/></svg>Run diagnostics</button></div>
+        
+        <pre class="report" id="dg_out" hidden></pre>
+      </div>
+    </section>
+  </main>
+  <nav class="mobnav" id="mnav"></nav>
+</div>
+
+<dialog id="dlg"><div id="dlgbody"></div></dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = t => new Date(t).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"});
+const fmtT = t => new Date(t).toLocaleTimeString("en-GB");
+const ico = (n, extra) => `<svg class="i" ${extra || ""}><use href="#i-${n}"/></svg>`;
+function setMsg(id, text, ok) { const e = $(id); if (!e) return; e.textContent = text || ""; e.className = "msg" + (ok ? " ok" : ""); }
+function toast(text, kind) { const d = document.createElement("div"); d.className = "toast " + (kind || ""); d.textContent = text; $("toasts").appendChild(d); setTimeout(() => d.remove(), 4200); }
+let ME = null, STATE = null, SNAP = null, pollTimer = null, traceTimer = null, curTab = "home", devFilter = "all", traceKind = "all";
+let TRACES = [], lastTraceId = 0, DIAG = "";
+const isAdmin = () => ME && ME.role === "admin";
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+/* ---------- theme ---------- */
+function applyTheme(t) { document.documentElement.dataset.theme = t; document.querySelector('meta[name=theme-color]').content = t === "light" ? "#edf0f6" : "#0e1218"; }
+function toggleTheme() { const t = document.documentElement.dataset.theme === "light" ? "dark" : "light"; store.set("rp_theme", t); applyTheme(t); }
+applyTheme(store.get("rp_theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+
+async function api(url, body, method) {
+  const r = await fetch(url, {method: method || (body ? "POST" : "GET"), headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin"});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && ME) toLogin();
+  if (!r.ok) throw new Error(j.error || "Something went wrong");
+  return j;
+}
+
+/* ---------- navigation ---------- */
+const TABS = [
+  {id:"home", t:"Home", i:"home", s:"Network status and speed test"},
+  {id:"devices", t:"Devices", i:"dev", s:"Who is connected, and who gets internet"},
+  {id:"ping", t:"Ping", i:"ping", s:"How quickly any device or website responds"},
+  {id:"wifi", t:"WiFi", i:"wifi", s:"WiFi name and password", admin:1},
+  {id:"router", t:"Router", i:"router", s:"Router connection and restart"},
+  {id:"parental", t:"Users & Schedules", i:"shield", s:"Who can use the panel, and bedtime"},
+  {id:"log", t:"Activity", i:"act", s:"Who changed what"},
+  {id:"traces", t:"Traces", i:"term", s:"Record of everything exchanged with the router", admin:1},
+];
+function buildNav() {
+  const tabs = TABS.filter(t => !t.admin || isAdmin());
+  $("nav").innerHTML = tabs.map(t => `<button class="navbtn" data-t="${t.id}">${ico(t.i)}<span>${t.t}</span>${t.id === "devices" ? '<span class="badge" id="nb_dev" hidden></span>' : ""}</button>`).join("");
+  $("mnav").innerHTML = tabs.map(t => `<button class="navbtn" data-t="${t.id}">${ico(t.i)}<span>${t.t.split(" ")[0]}</span></button>`).join("");
+}
+document.addEventListener("click", e => { const b = e.target.closest(".navbtn[data-t]"); if (b) goTab(b.dataset.t); });
+function goTab(t) {
+  const meta = TABS.find(x => x.id === t) || TABS[0];
+  if (meta.admin && !isAdmin()) t = "home";
+  curTab = t; store.set("rp_tab", t);
+  document.querySelectorAll(".navbtn[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = (s.id !== "t-" + t));
+  const m = TABS.find(x => x.id === t); $("ptitle").textContent = m.t; $("psub").textContent = m.s;
+  const a = isAdmin();
+  $("router_admin").hidden = !a; $("router_member").hidden = a; $("par_users").hidden = !a; $("par_lock").hidden = a;
+  if (t === "parental") loadUsers(); if (t === "log") loadLog();
+  if (t === "ping") { pgChips(); pgDevices(); } if (t === "wifi") loadWifi();
+  clearInterval(traceTimer);
+  if (t === "traces") { lastTraceId = 0; TRACES = []; loadTraces(); traceTimer = setInterval(() => { if ($("tlive").checked) loadTraces(); }, 2500); }
+  renderHist(); if (t === "home") loadSpeedHist(); scrollTo(0, 0);
+}
+
+/* ---------- boot / auth ---------- */
+/* ---------- Android app download (shown in the browser only, not inside the app) ---------- */
+async function initApk() {
+  const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone || /; wv\)/.test(navigator.userAgent) || !!window.Capacitor;
+  if (inApp) return;
+  try {
+    const j = await (await fetch("/api/app-info", {cache: "no-store"})).json();
+    if (!j.available) return;
+    document.querySelectorAll("[data-apk]").forEach(a => {
+      a.hidden = false;
+      const s = a.querySelector("[data-apk-size]");
+      if (s) s.textContent = "Smart WiFi Manager (APK" + (j.size_mb ? ", " + j.size_mb + " MB" : "") + ") — Android only";
+    });
+  } catch (e) {}
+}
+initApk();
+async function boot() {
+  try { STATE = await api("/api/state"); }
+  catch (e) { document.body.innerHTML = "<div class='auth'><div class='auth-card'><h1>Panel could not open</h1><p class='mut'>" + esc(e.message) + "</p></div></div>"; return; }
+  $("r_driver").innerHTML = Object.entries(STATE.drivers).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  if (STATE.setup_needed) { $("setup").hidden = false; return; }
+  if (STATE.me) { ME = STATE.me; showMain(); } else toLogin();
+}
+function toLogin() { ME = null; clearInterval(pollTimer); clearInterval(traceTimer); $("main").hidden = true; $("setup").hidden = true; $("login").hidden = false; }
+async function doSetup() { try { await api("/api/setup", {name:$("s_name").value, id:$("s_id").value, pin:$("s_pin").value}); } catch (e) { return setMsg("s_msg", e.message); } STATE = await api("/api/state"); ME = STATE.me; showMain(); }
+async function doLogin() {
+  try { await api("/api/login", {id:$("l_id").value, pin:$("l_pin").value}); } catch (e) { return setMsg("l_msg", e.message); }
+  $("l_pin").value = ""; setMsg("l_msg", ""); STATE = await api("/api/state"); ME = STATE.me; showMain();
+}
+async function logout() { try { await api("/api/logout", {}); } catch (e) {} toLogin(); }
+let firstPoll = true;
+function showMain() {
+  $("setup").hidden = true; $("login").hidden = true; $("main").hidden = false;
+  $("who_n").textContent = ME.name; $("who_r").textContent = ME.role === "admin" ? "Administrator" : "Member"; $("av").textContent = ME.name.trim().charAt(0).toUpperCase();
+  $("r_ip").value = $("r_ip").value || "192.168.100.1";
+  buildNav(); firstPoll = true; curTab = store.get("rp_tab") || "home"; goTab(curTab);
+  poll(); clearInterval(pollTimer); pollTimer = setInterval(poll, 4000);
+}
+
+/* ---------- live snapshot ---------- */
+async function poll() {
+  try { SNAP = await api("/api/snapshot"); } catch (e) { return; }
+  if (firstPoll) { firstPoll = false; if (!SNAP.configured && isAdmin()) goTab("router"); }
+  renderStatus(); renderHome(); renderDevices(); renderCaps();
+  if (curTab === "ping") { pgChips(); pgDevices(); }
+}
+let pollN = 0;
+function renderStatus() {
+  const p = $("rpill"); let c = "wait", t = "";
+  if (!SNAP.configured) t = "Router not connected";
+  else if (SNAP.restarting) t = `Restarting… ~${SNAP.restart_left}s`;
+  else if (SNAP.connected) { c = "ok"; t = "Router connected"; }
+  else { c = "bad"; t = "Cannot reach router"; }
+  p.className = "pill " + c; $("rpill_t").textContent = t; p.title = SNAP.error || SNAP.info || "";
+  const blocked = SNAP.devices.filter(d => d.blocked).length, nb = $("nb_dev");
+  if (nb) { nb.hidden = !blocked; nb.textContent = blocked; }
+}
+const uptime = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+function renderHome() {
+  const act = SNAP.devices.filter(d => d.online).length, blk = SNAP.devices.filter(d => d.blocked).length;
+  $("h_count").innerHTML = SNAP.connected ? `${act} <small>/ ${SNAP.devices.length}</small>` : "–";
+  $("h_blk").textContent = SNAP.connected ? blk : "–";
+  const ru = SNAP.connected ? SNAP.router_uptime : null;
+  $("h_up").textContent = ru == null ? "N/A" : uptime(ru);
+  $("h_up_l").textContent = ru == null ? (SNAP.connected ? "Router uptime (not reported by router)" : "Router uptime") : "Router uptime";
+  $("h_devs").innerHTML = SNAP.devices.slice().sort((a, b) => b.online - a.online).slice(0, 5).map(d => `<div class="devcell" style="padding:7px 0">${devIcon(d)}<div style="min-width:0;flex:1"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</div><div class="small dim">${esc(d.ip)}</div></div>${statusTag(d)}</div>`).join("") || `<div class="empty">${ico("dev")}<div>${SNAP.configured ? "No devices" : "Router is not connected"}</div>${!SNAP.configured && isAdmin() ? '<p><button onclick="goTab(\'router\')">Connect router</button></p>' : ""}</div>`;
+  $("h_act").innerHTML = (SNAP.recent || []).map(l => `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="font-size:13px">${esc(l.what)}</div><div class="small dim">${esc(l.who)} · ${fmt(l.t)}</div></div>`).join("") || `<div class="empty">${ico("act")}<div>Nothing yet</div></div>`;
+}
+/* ---------- devices ---------- */
+function devKind(n) { n = (n || "").toLowerCase(); if (/iphone|ipad|phone|galaxy|redmi|oppo|vivo|infinix|tecno|android|pixel|realme|xiaomi|poco/.test(n)) return "phone"; if (/tv|bravia|roku|chromecast|firestick/.test(n)) return "tv"; if (/laptop|desktop|pc|macbook|book|thinkpad|dell|hp-|lenovo/.test(n)) return "lap"; return "gen"; }
+const devIcon = d => `<div class="devico ${d.blocked ? "off" : ""}">${ico(devKind(d.name))}</div>`;
+const statusTag = d => { const sb = !d.manual && d.blocked && d.sched_now; return d.blocked ? `<span class="tag ${sb ? "s" : "b"}">${sb ? "Blocked by schedule" : "Blocked"}</span>` : (d.online ? `<span class="tag a">Online</span>` : `<span class="tag n">Offline${d.last_seen ? " · " + fmt(d.last_seen) : ""}</span>`); };
+const clockTxt = ms => { const x = new Date(ms), t = x.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); return x.toDateString() === new Date().toDateString() ? "today " + t : x.toLocaleDateString([], {day: "numeric", month: "short"}) + " " + t; };
+const ago = ms => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 90 ? "just now" : uptime(s) + " ago"; };
+const isNew = d => { const f = d.first_seen, min = Math.min(...SNAP.devices.map(x => x.first_seen || Infinity)); return !!f && Date.now() - f < 864e5 && f - min > 6e5; };
+function devState(d) {
+  if (d.blocked) { const sb = !d.manual && d.sched_now; return {led: sb ? "sch" : "blk", txt: sb ? "Bedtime: internet off" : "Internet off"}; }
+  if (d.online) return {led: "on", txt: d.since ? (Date.now() - d.since < 6e4 ? "Online · just joined" : "Online · " + uptime((Date.now() - d.since) / 1000) + (d.since_approx ? "+" : "") + " (since " + clockTxt(d.since) + ")") : "Online"};
+  return {led: "", txt: d.last_seen ? "Offline · " + ago(d.last_seen) : "Offline"};
+}
+function devRow(d, ctl) {
+  const st = devState(d), off = !d.online && !d.blocked;
+  const bed = d.sched && d.sched.on ? `<span class="bed ${d.sched_now ? "now" : ""}" title="Bedtime ${esc(d.sched.from)} to ${esc(d.sched.to)}">${ico("clock")}<span>${esc(d.sched.from)}–${esc(d.sched.to)}</span></span>` : "";
+  return `<div class="dev ${off ? "off" : ""}" role="button" tabindex="0" data-mac="${esc(d.mac)}" aria-label="${esc(d.name)} details">
+    <div class="tile">${ico(devKind(d.name))}<span class="led ${st.led}"></span></div>
+    <div style="min-width:0"><div class="nm"><span>${esc(d.name)}</span>${isNew(d) ? '<span class="badge-new">New</span>' : ""}</div>
+      <div class="meta"><span>${esc(st.txt)}</span>${d.ip ? `<span class="m">${esc(d.ip)} · ${esc(d.mac)}</span>` : ""}</div></div>
+    <div class="act">${bed}<label class="switch" title="${ctl ? "Internet access" : "No control on this router"}"><input type="checkbox" data-a="toggle" data-mac="${esc(d.mac)}" aria-label="${esc(d.name)} 's internet" ${d.blocked ? "" : "checked"} ${ctl ? "" : "disabled"}><span></span></label></div></div>`;
+}
+function renderDevices() {
+  if (!SNAP) return;
+  const ctl = SNAP.can_control, q = ($("dq").value || "").toLowerCase(), D = SNAP.devices;
+  const n = {all: D.length, online: D.filter(d => d.online && !d.blocked).length, blocked: D.filter(d => d.blocked).length, offline: D.filter(d => !d.online && !d.blocked).length};
+  const live = D.filter(d => d.online).length;
+  $("wm_n").textContent = SNAP.connected ? live : "–"; $("wm_l").textContent = SNAP.connected ? (live === 1 ? "device online" : "devices online") : "cannot reach router";
+  $("c_all").textContent = n.all; $("c_on").textContent = n.online; $("c_blk").textContent = n.blocked; $("c_off").textContent = n.offline;
+  const match = d => (devFilter === "all" || (devFilter === "blocked" ? d.blocked : devFilter === "offline" ? (!d.online && !d.blocked) : (d.online && !d.blocked))) && (!q || (d.name + d.ip + d.mac).toLowerCase().includes(q));
+  const list = D.filter(match);
+  $("d_note").innerHTML = SNAP.configured && !ctl ? `<div class="note warn">${ico("info")}<div><b>This router can only list devices for now.</b> Blocking / unblocking needs a driver for this router. Run <i>Run diagnostics</i> in the Traces tab and share the report.</div></div>` : "";
+  const groups = [["on", "Online", list.filter(d => d.online && !d.blocked)], ["blk", "Internet off", list.filter(d => d.blocked)], ["", "Offline", list.filter(d => !d.online && !d.blocked)]];
+  const html = groups.filter(g => g[2].length).map(([led, t, ds]) => `<div class="wm-group"><div class="wm-gh"><span class="led ${led}"></span>${t}<span class="n">${ds.length}</span></div><div class="wm-list">${ds.map(d => devRow(d, ctl)).join("")}</div></div>`).join("");
+  const sc = D.filter(d => d.sched && d.sched.on);
+  $("sched").innerHTML = sc.length ? `<table><thead><tr><th>Device</th><th>Blocked during</th></tr></thead><tbody>${sc.map(d => `<tr><td>${esc(d.name)}</td><td><span class="tag s">${esc(d.sched.from)} → ${esc(d.sched.to)}</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">${ico("clock")}<div>No schedule set</div></div>`;
+  if ($("devs").dataset.sig === html) return;                              // nothing changed: do not disturb focus and scroll
+  $("devs").dataset.sig = html;
+  $("devs").innerHTML = html || `<div class="card"><div class="empty">${ico("dev")}<div>${SNAP.configured ? (q || devFilter !== "all" ? "No devices match this filter" : "No devices found") : "Connect the router first"}</div></div></div>`;
+}
+$("dseg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; devFilter = b.dataset.f; document.querySelectorAll("#dseg .chip").forEach(x => x.classList.toggle("on", x === b)); renderDevices(); });
+const byMac = mac => SNAP && SNAP.devices.find(d => d.mac === mac);
+$("devs").addEventListener("click", e => { if (e.target.closest(".switch")) return; const r = e.target.closest(".dev"); if (r) devDlg(byMac(r.dataset.mac)); });
+$("devs").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("dev")) { e.preventDefault(); devDlg(byMac(e.target.dataset.mac)); } });
+async function setAccess(d, allow) {
+  setMsg("d_msg", "");
+  try { await api("/api/device/block", {mac:d.mac, block:!allow}); toast(`${d.name}: ${allow ? "internet turned on" : "internet turned off"}`, "ok"); await poll(); return true; }
+  catch (err) { setMsg("d_msg", err.message); toast(err.message, "bad"); await poll(); return false; }
+}
+$("devs").addEventListener("change", async e => { const c = e.target; if (c.dataset.a !== "toggle") return; const d = byMac(c.dataset.mac); c.disabled = true; await setAccess(d, c.checked); c.disabled = false; });
+function openDlg(html) { $("dlgbody").innerHTML = html; if (!$("dlg").open) $("dlg").showModal(); }
+function devDlg(d) {
+  if (!d) return; const st = devState(d), s = d.sched || {on:true, from:"22:00", to:"07:00"}, ctl = SNAP.can_control, adm = isAdmin();
+  openDlg(`<div class="dl-head"><div class="tile">${ico(devKind(d.name), 'style="width:24px;height:24px"')}</div><div style="min-width:0"><h2 style="margin:0;word-break:break-word">${esc(d.name)}</h2><div class="small mut" style="display:flex;gap:7px;align-items:center;margin-top:3px"><span class="led ${st.led}"></span>${esc(st.txt)}</div></div></div>
+    <div class="small dim mono" style="margin-top:4px">${esc(d.ip || "No IP")} · ${esc(d.mac)}</div>
+    ${d.ip ? `<div style="margin-top:10px"><button class="ghost sm" id="dd_ping">${ico("ping")}Ping this device</button></div>` : ""}
+    <div class="dl-stats"><div><b id="dd_on">${d.since ? uptime((Date.now() - d.since) / 1000) + (d.since_approx ? "+" : "") : "–"}</b><span>${d.since ? "Online since " + clockTxt(d.since) : "Online now"}</span></div><div><b id="dd_24">…</b><span>Last 24 hours</span></div><div><b id="dd_first">${d.first_seen ? fmt(d.first_seen) : "–"}</b><span>First seen</span></div></div>
+    ${ctl ? `<div class="dl-sec"><h3>Internet</h3><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="dd_acc" class="${d.blocked ? "good" : "soft-bad"}">${d.blocked ? "Turn internet on" : "Turn internet off"}</button><span class="small mut">${d.blocked && d.sched_now && !d.manual ? "Currently blocked because of bedtime." : ""}</span></div></div>` : ""}
+    ${adm ? `<div class="dl-sec"><h3>Name</h3><div style="display:flex;gap:8px"><input id="dd_name" value="${esc(d.name)}" aria-label="Device name"><button id="dd_ren" class="ghost">Save</button></div></div>` : ""}
+    ${adm && ctl ? `<div class="dl-sec"><h3>Bedtime</h3><label class="chk" style="margin-top:0"><input type="checkbox" id="dd_so" ${!d.sched || d.sched.on ? "checked" : ""}>Automatically turn internet off during this time</label>
+      <div class="row"><div><label class="f" style="margin-top:0">From</label><input type="time" id="dd_sf" value="${s.from}"></div><div><label class="f" style="margin-top:0">To</label><input type="time" id="dd_st" value="${s.to}"></div><div style="flex:0"><button id="dd_sch">Save</button></div></div></div>` : ""}
+    <div class="dl-sec"><h3>History</h3><ul class="tl" id="dd_hist"><li class="dim">Loading…</li></ul></div>
+    <div class="msg" id="dd_msg"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="ghost" id="dd_close">Close</button></div>`);
+  $("dd_close").onclick = () => $("dlg").close();
+  const pb = $("dd_ping"); if (pb) pb.onclick = () => { $("dlg").close(); goTab("ping"); pingFor(d.ip); };
+  const acc = $("dd_acc"); if (acc) acc.onclick = async () => { acc.disabled = true; if (await setAccess(d, d.blocked)) $("dlg").close(); else acc.disabled = false; };
+  const ren = $("dd_ren"); if (ren) ren.onclick = async () => { try { await api("/api/device/rename", {mac:d.mac, name:$("dd_name").value}); toast("Name changed", "ok"); $("dlg").close(); poll(); } catch (e) { setMsg("dd_msg", e.message); } };
+  const sch = $("dd_sch"); if (sch) sch.onclick = async () => { try { await api("/api/device/schedule", {mac:d.mac, on:$("dd_so").checked, from:$("dd_sf").value, to:$("dd_st").value}); toast("Bedtime saved", "ok"); $("dlg").close(); poll(); } catch (e) { setMsg("dd_msg", e.message); } };
+  api("/api/device/history?mac=" + encodeURIComponent(d.mac)).then(j => {
+    if ($("dd_24")) $("dd_24").textContent = j.online_24h ? uptime(j.online_24h) : (d.online ? "low" : "–");
+    $("dd_hist").innerHTML = j.events.length ? j.events.map(x => `<li><span class="led ${x[1] === "on" ? "on" : ""}"></span>${x[1] === "on" ? "Came online" : "Went offline"}<span class="t">${fmt(x[0])}</span></li>`).join("") : `<li class="dim">No history recorded yet. The panel records it from when it started running.</li>`;
+  }).catch(() => { if ($("dd_hist")) $("dd_hist").innerHTML = `<li class="dim">Could not load history.</li>`; });
+}
+
+/* ---------- Router ---------- */
+function renderCaps() {
+  const el = $("caps"); if (!el) return;
+  if (!SNAP.configured) { el.innerHTML = `<div class="small dim">Router is not connected.</div>`; return; }
+  const row = (n, ok, extra) => `<tr><td>${n}</td><td style="text-align:right"><span class="tag ${ok ? "a" : "n"}">${ok ? "Supported" : "No"}</span>${extra || ""}</td></tr>`;
+  el.innerHTML = `<table><tbody>${row("Device list", SNAP.connected && SNAP.devices.length > 0)}${row("Router uptime", SNAP.router_uptime != null)}${row("Block / Unblock", SNAP.can_control)}</tbody></table>
+    <p class="small dim" style="margin:10px 0 0">${esc(SNAP.info || "")}</p>`;
+}
+async function routerConnect() {
+  $("r_btn").disabled = true; setMsg("r_msg", "Connecting…", true);
+  try { await api("/api/router/connect", {driver:$("r_driver").value, ip:$("r_ip").value, username:$("r_user").value, password:$("r_pass").value}); $("r_pass").value = ""; setMsg("r_msg", "Router connected.", true); toast("Router connected", "ok"); poll(); }
+  catch (e) { setMsg("r_msg", e.message); }
+  $("r_btn").disabled = false;
+}
+async function routerDisconnect() { if (!confirm("Disconnect the router?")) return; try { await api("/api/router/disconnect", {}); poll(); } catch (e) { setMsg("r_msg", e.message); } }
+async function routerRestart() {
+  if (!confirm("Restart the router? Everyone's internet will be off for 1–2 minutes.")) return;
+  $("rs_btn").disabled = true;
+  try { await api("/api/router/restart", {}); setMsg("rs_msg", "Restart command sent. The panel will reconnect by itself.", true); poll(); } catch (e) { setMsg("rs_msg", e.message); }
+  $("rs_btn").disabled = false;
+}
+
+/* ---------- users / log ---------- */
+async function loadUsers() {
+  if (!isAdmin()) return;
+  try { const j = await api("/api/users");
+    $("users").innerHTML = j.users.map(u => `<tr><td><div class="devcell"><div class="avatar">${esc(u.name.charAt(0).toUpperCase())}</div><b>${esc(u.name)}</b></div></td><td class="mono">${esc(u.id)}</td><td><span class="tag ${u.role === "admin" ? "s" : "n"}">${u.role === "admin" ? "Admin" : "Member"}</span></td>
+      <td style="text-align:right">${u.id === ME.id ? '<span class="small dim">(you)</span>' : `<button class="soft-bad sm" data-rm="${esc(u.id)}">Remove</button>`}</td></tr>`).join("");
+  } catch (e) { setMsg("u_msg", e.message); }
+}
+async function addUser() {
+  try { await api("/api/users", {name:$("u_name").value, id:$("u_id").value, pin:$("u_pin").value, role:$("u_role").value}); ["u_name","u_id","u_pin"].forEach(x => $(x).value = ""); setMsg("u_msg", "Added.", true); loadUsers(); }
+  catch (e) { setMsg("u_msg", e.message); }
+}
+$("users").addEventListener("click", async e => {
+  const id = e.target.dataset.rm; if (!id) return; if (!confirm("Remove " + id + "? They will no longer be able to sign in.")) return;
+  try { await api("/api/users/" + encodeURIComponent(id), null, "DELETE"); loadUsers(); } catch (err) { setMsg("u_msg", err.message); }
+});
+async function loadLog() {
+  try { const j = await api("/api/log"); $("logrows").innerHTML = j.log.map(l => `<tr><td class="dim" style="white-space:nowrap">${fmt(l.t)}</td><td style="white-space:nowrap"><b>${esc(l.who)}</b></td><td>${esc(l.what)}</td></tr>`).join("") || `<tr><td colspan="3"><div class="empty">${ico("act")}<div>Nothing yet</div></div></td></tr>`; } catch (e) {}
+}
+
+/* ---------- traces + diagnostics ---------- */
+async function loadTraces() {
+  try {
+    const j = await api("/api/traces?since=" + lastTraceId);
+    if (j.rows.length) { TRACES = TRACES.concat(j.rows).slice(-500); lastTraceId = TRACES[TRACES.length - 1].id; }
+    renderTraces();
+  } catch (e) {}
+}
+function renderTraces() {
+  const q = ($("tq").value || "").toLowerCase();
+  const rows = TRACES.filter(r => (traceKind === "all" || r.kind === traceKind) && (!q || JSON.stringify(r).toLowerCase().includes(q))).slice().reverse();
+  $("tlist").innerHTML = rows.map(r => {
+    const st = r.status !== undefined ? `<span class="st ${r.status >= 200 && r.status < 400 ? "ok" : "bad"}">${r.status || "ERR"}</span> ` : "";
+    const meta = r.ms !== undefined ? `<span class="dim">${r.ms} ms${r.size ? " · " + r.size + " B" : ""}</span>` : "";
+    return `<div class="tr"><span class="t">${fmtT(r.t)}</span><span class="k ${r.kind}">${r.kind.toUpperCase()}</span><span>${st}${esc(r.msg)}</span><span>${meta}</span>${r.detail ? `<div class="det">${esc(r.detail)}</div>` : ""}</div>`;
+  }).join("") || `<div class="empty">${ico("term")}<div>No traces yet. Connect the router or perform an action and it will appear here.</div></div>`;
+  $("tcount").textContent = `${rows.length} entries${traceKind !== "all" || q ? " (filtered)" : ""} · last 500 are kept`;
+}
+$("tseg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; traceKind = b.dataset.k; document.querySelectorAll("#tseg button").forEach(x => x.classList.toggle("on", x === b)); renderTraces(); });
+function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type:"text/plain"})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function dlTraces() { download("router-traces.txt", TRACES.map(r => `${new Date(r.t).toISOString()} ${r.kind.toUpperCase().padEnd(6)} ${r.status !== undefined ? "[" + r.status + "] " : ""}${r.msg}${r.ms !== undefined ? " (" + r.ms + "ms)" : ""}${r.detail ? " :: " + r.detail : ""}`).join("\n")); }
+async function clearTraces() { if (!confirm("Clear all traces?")) return; try { await api("/api/traces/clear", {}); TRACES = []; lastTraceId = 0; loadTraces(); } catch (e) { toast(e.message, "bad"); } }
+async function runDiag() {
+  $("dg_btn").disabled = true; $("dg_out").hidden = false; $("dg_out").textContent = "Running diagnostics… (may take up to 30 seconds)";
+  try { const j = await api("/api/diagnostics", {ip: $("r_ip").value && !SNAP.router ? $("r_ip").value : undefined}); DIAG = j.report; $("dg_out").textContent = DIAG; $("dg_copy").hidden = $("dg_dl").hidden = false; }
+  catch (e) { $("dg_out").textContent = e.message; }
+  $("dg_btn").disabled = false;
+}
+async function copyDiag() { try { await navigator.clipboard.writeText(DIAG); toast("Report copied", "ok"); } catch (e) { const r = document.createRange(); r.selectNodeContents($("dg_out")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Selected, now press Ctrl+C"); } }
+function dlDiag() { download("router-diagnostics.txt", DIAG); }
+
+/* ---------- speed test (Cloudflare) ---------- */
+const CF = "https://speed.cloudflare.com";
+let speedRunning = false;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let SPHIST = [], spMode = store.get("rp_spmode") === "browser" ? "browser" : "laptop";
+const num = (v, d = 1) => v == null ? "–" : (+v).toFixed(d);
+function renderHist() { $("sp_hist").innerHTML = SPHIST.slice(0, 10).map(h => `<tr><td class="dim">${fmt(h.t)}</td><td><span class="tag n" title="${esc((h.server || "") + (h.server_info && h.server_info.company ? " · " + h.server_info.company : ""))}">${h.kind === "laptop" ? "Laptop" : "Device"}</span></td><td><b>${num(h.dl)}</b></td><td>${num(h.ul)}</td></tr>`).join("") || `<tr><td colspan="4"><div class="empty">${ico("speed")}<div>No tests yet</div></div></td></tr>`; }
+async function loadSpeedServers() {
+  try { const j = await api("/api/speed/servers"), cur = $("sp_sv").value;
+    $("sp_sv").innerHTML = `<option value="auto">Auto (fastest)</option>` + j.servers.map(x => `<option value="${esc(x.id)}">${esc(x.name)}${x.company ? " · " + esc(x.company) : ""}</option>`).join("");
+    if (cur) $("sp_sv").value = cur; } catch (e) {}
+}
+loadSpeedServers();
+async function loadSpeedHist() { try { SPHIST = (await api("/api/speed/history")).history; } catch (e) {} renderHist(); }
+function setSpMode(m) {
+  spMode = m; store.set("rp_spmode", m);
+  document.querySelectorAll("#spseg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+}
+$("spseg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !speedRunning) { setSpMode(b.dataset.m); $("sp_sv").hidden = b.dataset.m !== "laptop"; } });
+$("sp_sv").hidden = spMode !== "laptop";
+setSpMode(spMode);
+function gauge(v) { const f = Math.min(1, Math.log10(1 + v) / Math.log10(1001)); $("g_arc").style.strokeDashoffset = 377 * (1 - f); $("sp_now").textContent = v >= 100 ? v.toFixed(0) : v.toFixed(1); }
+async function pingTest(n = 12) {
+  const t = []; for (let i = 0; i < n; i++) { const s = performance.now(); await fetch(`${CF}/__down?bytes=0&r=${Math.random()}`, {cache:"no-store"}); t.push(performance.now() - s); }
+  t.shift(); let j = 0; for (let i = 1; i < t.length; i++) j += Math.abs(t[i] - t[i-1]); return {ping: Math.min(...t), jitter: j / (t.length - 1)};
+}
+async function measure(ms, worker, onLive) {
+  const WARM = 2000, ctrl = new AbortController(); let bytes = 0, b0 = null, t0 = null, lastB = 0, lastT = performance.now(); const start = performance.now();
+  const tk = setInterval(() => { const now = performance.now(), el = now - start; if (el >= WARM && b0 === null) { b0 = bytes; t0 = now; } onLive((bytes - lastB) * 8 / ((now - lastT) / 1000) / 1e6, Math.min(el / ms, 1)); lastB = bytes; lastT = now; }, 250);
+  const add = n => { bytes += n; }; const ws = Array.from({length: 6}, () => worker(add, ctrl.signal, () => performance.now() - start >= ms));
+  await wait(ms); ctrl.abort(); clearInterval(tk); await Promise.allSettled(ws);
+  if (b0 === null) return 0; return (bytes - b0) * 8 / ((performance.now() - t0) / 1000) / 1e6;
+}
+async function dlWorker(add, signal, done) {
+  while (!done() && !signal.aborted) { try { const r = await fetch(`${CF}/__down?bytes=50000000&r=${Math.random()}`, {cache:"no-store", signal}); const rd = r.body.getReader(); for (;;) { const {done: d, value} = await rd.read(); if (d) break; add(value.length); if (signal.aborted) return; } } catch (e) { return; } }
+}
+let upBlob = null;
+function makeBlob(size) { const buf = new Uint8Array(size); for (let i = 0; i < size; i += 65536) crypto.getRandomValues(buf.subarray(i, Math.min(i + 65536, size))); return new Blob([buf]); }
+function ulWorker(add, signal, done) {
+  return new Promise(resolve => { const next = () => { if (done() || signal.aborted) return resolve(); const x = new XMLHttpRequest(); let last = 0; x.open("POST", `${CF}/__up?r=${Math.random()}`);
+    x.upload.onprogress = e => { add(e.loaded - last); last = e.loaded; }; x.onload = () => { add(upBlob.size - last); next(); }; x.onerror = () => resolve(); x.onabort = () => resolve();
+    signal.addEventListener("abort", () => x.abort(), {once:true}); x.send(upBlob); }; next(); });
+}
+async function runSpeed() {
+  if (speedRunning) { if (spMode === "laptop") { try { await api("/api/speed/cancel", {}); } catch (e) {} } return; }
+  return spMode === "laptop" ? runLaptop() : runBrowser();
+}
+function spReset() { ["sp_ping","sp_jit","sp_dl","sp_ul"].forEach(x => $(x).textContent = "–"); gauge(0); $("sp_bar").style.width = "0"; setMsg("sp_msg", ""); $("sp_srv").textContent = ""; showConn(null); }
+function connHtml(i) {
+  if (!i) return "";
+  const cell = (l, v) => v ? `<div><span>${l}</span><b>${esc(v)}</b></div>` : "";
+  return cell("Connected server", i.name) + cell("Company", i.company) + cell("Host", i.host) + cell("Server IP", i.ip) + cell("Server location", i.where) + cell("Data center", i.colo);
+}
+let ME_NET = null;
+const COLO = {KHI:"Karachi", LHE:"Lahore", ISB:"Islamabad", DXB:"Dubai", DOH:"Doha", BOM:"Mumbai", DEL:"Delhi", SIN:"Singapore", FRA:"Frankfurt", LHR:"London"};
+function meHtml() {
+  const m = ME_NET; if (!m || !(m.ip || m.isp)) return "";
+  const cell = (l, v) => v ? `<div><span>${l}</span><b>${esc(v)}</b></div>` : "";
+  return cell("Your ISP", m.isp) + cell("Your city (by IP)", [m.city, m.country].filter(Boolean).join(", ")) + cell("Your public IP", m.ip);
+}
+function showConn(i) { const el = $("sp_conn"), h = connHtml(i) + (connHtml(i) ? meHtml() : ""); el.hidden = !h; el.innerHTML = h; }
+async function loadMeNet() { try { ME_NET = await api("/api/speed/me"); } catch (e) {} }
+loadMeNet();
+const PH = {pick: ["Trying servers…", 0, .2], ping: ["Measuring ping…", .2, .25], down: ["Download (8 connections)…", .25, .7], up: ["Upload…", .7, 1]};
+async function runLaptop() {
+  speedRunning = true; $("sp_btn_t").textContent = "Stop"; spReset(); $("sp_phase").textContent = "Starting…";
+  try {
+    try { await api("/api/speed/start", {server: $("sp_sv").value}); } catch (e) { if (!/already running/.test(e.message)) throw e; }
+    for (;;) {
+      await wait(500); const st = await api("/api/speed/status"), p = PH[st.phase];
+      if (p) { $("sp_phase").textContent = p[0]; $("sp_bar").style.width = (p[1] + (p[2] - p[1]) * (st.progress || 0)) * 100 + "%"; gauge(st.live || 0); }
+      if (st.candidates && st.candidates.length) {
+        const okS = st.candidates.filter(c => c.mbps > 0), badS = st.candidates.filter(c => !(c.mbps > 0));
+        $("sp_srv").innerHTML = (okS.length ? "Servers: " + okS.map(c => `${esc(c.name)} ${c.mbps.toFixed(0)}`).join(" · ") + " Mbps" : "No server opened") + (st.server ? ` — <b>${esc(st.server)}</b> selected` : "")
+          + (badS.length ? `<details style="margin-top:6px"><summary style="cursor:pointer">${badS.length} servers did not open (see reason)</summary>${badS.map(c => `<div>${esc(c.name)}: ${esc(c.err || "no response")}</div>`).join("")}</details>` : "");
+      }
+      if (st.server_info) showConn(st.server_info);
+      if (st.dl != null) $("sp_dl").textContent = num(st.dl);
+      if (st.phase === "done") { const r = st.result; showConn(r.server_info || st.server_info); $("sp_ping").textContent = num(r.ping, 0); $("sp_jit").textContent = num(r.jitter); $("sp_dl").textContent = num(r.dl); $("sp_ul").textContent = r.ul == null ? "n/a" : num(r.ul); gauge(r.dl); $("sp_bar").style.width = "100%"; $("sp_phase").textContent = "Done: the large number is the download speed"; break; }
+      if (st.phase === "error") { $("sp_phase").textContent = "Test failed"; setMsg("sp_msg", st.error || "Something went wrong"); break; }
+      if (st.phase === "cancelled") { $("sp_phase").textContent = "Stopped"; gauge(0); break; }
+      if (st.phase === "idle") break;
+    }
+    await loadSpeedHist(); compareHint();
+  } catch (e) { $("sp_phase").textContent = "Test failed"; setMsg("sp_msg", e.message); }
+  speedRunning = false; $("sp_btn_t").textContent = "Start test";
+}
+function compareHint() {
+  const l = SPHIST.find(h => h.kind === "laptop"), b = SPHIST.find(h => h.kind === "browser");
+  if (l && b && Math.abs(l.t - b.t) < 30 * 60e3 && b.dl < l.dl * 0.6) setMsg("sp_msg", `This device's speed (${num(b.dl)}) is lower than the laptop's (${num(l.dl)}): due to WiFi or the browser, not the line.`, true);
+}
+async function runBrowser() {
+  if (speedRunning) return; speedRunning = true; $("sp_btn").disabled = true; setMsg("sp_msg", ""); $("sp_srv").textContent = "";
+  ["sp_ping","sp_jit","sp_dl","sp_ul"].forEach(x => $(x).textContent = "–"); gauge(0); $("sp_bar").style.width = "0"; const R = {};
+  try {
+    const SI = {name: "Cloudflare", company: "Cloudflare, Inc.", host: "speed.cloudflare.com", where: ""};
+    try { const tr = await (await fetch(`${CF}/cdn-cgi/trace`, {cache: "no-store"})).text(), m = tr.match(/^colo=(\w+)/m); if (m) { SI.colo = COLO[m[1]] ? `${COLO[m[1]]} (${m[1]})` : m[1]; if (COLO[m[1]]) SI.where = COLO[m[1]] + " data center"; } } catch (e) {}
+    R.si = SI; showConn(SI);
+    $("sp_phase").textContent = "Measuring ping…";
+    const p = await pingTest(); R.ping = p.ping; $("sp_ping").textContent = p.ping.toFixed(0); $("sp_jit").textContent = p.jitter.toFixed(1);
+    $("sp_phase").textContent = "Download test (8 second)…";
+    R.dl = await measure(8000, dlWorker, (v, f) => { gauge(v); $("sp_bar").style.width = f * 50 + "%"; }); $("sp_dl").textContent = R.dl.toFixed(1);
+    $("sp_phase").textContent = "Upload test (8 second)…"; upBlob = upBlob || makeBlob(4 * 1024 * 1024);
+    R.ul = await measure(8000, ulWorker, (v, f) => { gauge(v); $("sp_bar").style.width = 50 + f * 50 + "%"; }); $("sp_ul").textContent = R.ul.toFixed(1); gauge(R.dl);
+    $("sp_phase").textContent = "Done — the large number is the download speed";
+    try { await api("/api/speed/save", {ping:R.ping, dl:R.dl, ul:R.ul, server_info:R.si}); } catch (e) {}
+    await loadSpeedHist(); compareHint();
+  } catch (e) { $("sp_phase").textContent = "Test failed"; setMsg("sp_msg", "Could not reach the speed server. Check your internet (or an ad-blocker may be blocking it)."); }
+  speedRunning = false; $("sp_btn").disabled = false;
+}
+
+/* ---------- Ping ---------- */
+let PG = {id: null, devSig: ""};
+const pgMsg = (t, kind) => { const e = $("pg_msg"); e.textContent = t || ""; e.className = "msg" + (kind === "ok" ? " ok" : ""); e.style.color = kind === "warn" ? "var(--warn)" : ""; };
+function pgChips() {
+  const el = $("pg_chips"); if (!el) return;
+  const list = [["Router", SNAP && SNAP.router], ["Google DNS", "8.8.8.8"], ["Cloudflare", "1.1.1.1"], ["google.com", "google.com"]].filter(c => c[1]);
+  const html = list.map(([n, h]) => `<button class="chip" data-h="${esc(h)}">${esc(n)} <span class="dim">${esc(h)}</span></button>`).join("");
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+}
+function pgDevices() {
+  const sel = $("pg_dev"); if (!sel || !SNAP) return;
+  const ds = SNAP.devices.filter(d => d.ip && d.online), sig = ds.map(d => d.mac + d.ip + d.name).join("|");
+  if (sig === PG.devSig) return; PG.devSig = sig;
+  sel.innerHTML = `<option value="">Or choose one of your devices…</option>` + ds.map(d => `<option value="${esc(d.ip)}">${esc(d.name)} · ${esc(d.ip)}</option>`).join("");
+}
+$("pg_chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) pingFor(b.dataset.h); });
+$("pg_dev").addEventListener("change", e => { if (e.target.value) { pingFor(e.target.value); e.target.value = ""; } });
+function pgReset() { ["pg_now","pg_min","pg_avg","pg_max","pg_loss","pg_jit"].forEach(x => $(x).textContent = "–"); $("pg_bars").innerHTML = ""; pgMsg(""); }
+function pgRender(st) {
+  const rows = st.rows || [], t = st.times || [], top = Math.max(30, ...t);
+  $("pg_bars").innerHTML = rows.map(r => r.ms == null ? `<i class="lost" title="#${r.n}: no response"></i>` : `<i class="${r.ms > 150 ? "slow" : ""}" style="height:${Math.max(6, r.ms / top * 100)}%" title="#${r.n}: ${r.ms} ms"></i>`).join("");
+  const last = rows.length ? rows[rows.length - 1].ms : null;
+  $("pg_now").textContent = last == null ? (rows.length ? "✗" : "–") : (last >= 100 ? last.toFixed(0) : last.toFixed(1));
+  if (st.avg != null) { $("pg_min").textContent = st.min; $("pg_avg").textContent = st.avg; $("pg_max").textContent = st.max; }
+  const sent = st.sent || rows.length;
+  $("pg_loss").textContent = st.loss != null ? st.loss : (sent ? Math.round(100 * (sent - (st.received || 0)) / sent) : "–");
+  $("pg_jit").textContent = st.jitter != null ? st.jitter : "–";
+  if (st.error) pgMsg(st.error); else if (st.state !== "running" && st.note) pgMsg(st.note, "warn"); else if (st.mode === "tcp" && st.note) pgMsg(st.note, "warn");
+}
+async function pingFor(host) {
+  if (PG.id) { try { await api(`/api/ping/${PG.id}/cancel`, {}); } catch (e) {} for (let i = 0; i < 20 && PG.id; i++) await wait(150); }
+  $("pg_host").value = host; return pingGo();
+}
+async function pingGo() {
+  if (PG.id) { try { await api(`/api/ping/${PG.id}/cancel`, {}); } catch (e) {} return; }          // while running the button reads "Stop"
+  const host = $("pg_host").value.trim(); pgReset();
+  let id; try { id = (await api("/api/ping/start", {host, count: +$("pg_n").value})).id; } catch (e) { return pgMsg(e.message); }
+  PG.id = id; $("pg_btn_t").textContent = "Stop"; $("pg_host_t").textContent = host;
+  try { for (;;) { await wait(500); const st = await api("/api/ping/" + id); pgRender(st); if (st.state !== "running") break; } }
+  catch (e) { pgMsg(e.message); }
+  PG.id = null; $("pg_btn_t").textContent = "Ping";
+}
+async function quickCheck() {
+  const btn = $("qc_btn"); btn.disabled = true; $("qc_verdict").hidden = true;
+  let jobs; try { jobs = (await api("/api/ping/quick", {})).jobs; } catch (e) { toast(e.message, "bad"); btn.disabled = false; return; }
+  const res = {};
+  const paint = () => { $("qc_rows").innerHTML = jobs.map(j => { const r = res[j.label] || {}, run = !r.state || r.state === "running", good = r.received > 0 && r.loss < 50;
+    return `<tr><td><b>${esc(j.label)}</b><div class="small dim mono">${esc(j.host)}</div></td><td>${r.avg != null ? r.avg + " ms" : "–"}</td><td>${r.loss != null ? r.loss + "%" : "–"}</td><td>${run ? '<span class="tag n">Running…</span>' : good ? '<span class="tag a">OK</span>' : '<span class="tag b">No response</span>'}</td></tr>`; }).join(""); };
+  paint();
+  await Promise.all(jobs.map(async j => { if (j.error) { res[j.label] = {state: "done", received: 0, loss: 100}; return; }
+    try { for (;;) { await wait(600); const st = await api("/api/ping/" + j.id); res[j.label] = st; paint(); if (st.state !== "running") break; } } catch (e) { res[j.label] = {state: "done", received: 0, loss: 100}; } }));
+  paint();
+  const ok = k => res[k] && res[k].received > 0 && res[k].loss < 50, v = $("qc_verdict"); let cls, txt;
+  if (res["Router"] && !ok("Router")) [cls, txt] = ["bad", "The laptop gets no response from the router: check WiFi / LAN cable or the router (or the router blocks ping)."];
+  else if (!ok("Google DNS") && !ok("Cloudflare DNS")) [cls, txt] = ["bad", "Everything is fine up to the router but there is no internet: the problem is the line / ISP. Try restarting the router; if it still fails, contact your ISP."];
+  else if (!ok("google.com")) [cls, txt] = ["warn", "Internet works but website names (DNS) do not resolve. Try setting the router or laptop DNS to 8.8.8.8."];
+  else if (Object.values(res).some(r => r.avg > 150 || r.loss >= 20)) [cls, txt] = ["warn", "The connection works but is slow or losing packets. Try again closer to the router or with a LAN cable."];
+  else [cls, txt] = ["ok", "All good: both the router and the internet are responding."];
+  v.className = "pg-verdict " + cls; v.textContent = txt; v.hidden = false; btn.disabled = false;
+}
+$("qc_rows").innerHTML = `<tr><td colspan="4"><div class="empty">${ico("ping")}<div>Press "Run"</div></div></td></tr>`;
+
+/* ---------- WiFi (Admin only) ---------- */
+let WF = null;
+const encName = e => ({psk2: "WPA2", "psk-mixed": "WPA/WPA2", psk: "WPA", sae: "WPA3", "sae-mixed": "WPA2/WPA3", none: "Open (no password)"}[e] || e);
+async function loadWifi() {
+  if (!isAdmin()) return;
+  setMsg("wf_msg", ""); $("wf_list").innerHTML = `<div class="skeleton" style="height:90px;margin-bottom:14px"></div>`;
+  try { WF = await api("/api/wlan"); renderWifi(); }
+  catch (e) { $("wf_list").innerHTML = ""; setMsg("wf_msg", e.message); }
+}
+function renderWifi() {
+  $("wf_list").innerHTML = WF.wlans.map((w, i) => `<div class="wf-card ${w.enabled ? "" : "off"}"><div class="tile">${ico("wifi", 'style="width:24px;height:24px"')}</div>
+    <div style="min-width:0"><h3>${esc(w.label)} <span class="tag ${w.enabled ? "a" : "n"}">${w.enabled ? "On" : "Off"}</span>${w.hidden ? '<span class="tag n">Hidden</span>' : ""}${w.enc === "none" ? '<span class="tag b">Open</span>' : ""}</h3>
+      <div class="wf-kv"><span>Naam: <b>${esc(w.ssid)}</b></span>
+        <span>Password: ${w.enc === "none" ? "<b>none</b>" : w.key ? `<b class="wf-key" id="wk_${i}">••••••••</b> <button class="ghost sm icon" data-wk="${i}" title="Show / hide" aria-label="Show password">${ico("eye", 'style="width:15px;height:15px"')}</button>` : '<b class="dim">not reported by router</b>'}</span>
+        <span>Security: <b>${esc(encName(w.enc))}</b></span></div></div>
+    <div class="act"><button data-we="${i}">Change name / password</button></div></div>`).join("") || `<div class="card"><div class="empty">${ico("wifi")}<div>No WiFi found</div></div></div>`;
+}
+$("wf_list").addEventListener("click", e => {
+  const eye = e.target.closest("[data-wk]"); if (eye) { const w = WF.wlans[+eye.dataset.wk], el = $("wk_" + eye.dataset.wk); el.textContent = el.textContent === "••••••••" ? w.key : "••••••••"; return; }
+  const b = e.target.closest("[data-we]"); if (b) wifiDlg(WF.wlans[+b.dataset.we]);
+});
+function wifiDlg(w) {
+  const adm = WF.admin;
+  openDlg(`<h2>${esc(w.label)} badlein</h2>
+    <label class="f">WiFi name (SSID)</label><input id="wd_ssid" value="${esc(w.ssid)}" maxlength="32" autocomplete="off">
+    ${w.enc === "none" ? `<div class="note" style="margin-top:12px">${ico("info")}<div>This WiFi is open (no password), so only the name can be changed.</div></div>` : `<label class="f">New password <span class="dim">(leave empty to keep the current one)</span></label><input id="wd_key" placeholder="8 to 63 characters" autocomplete="off" maxlength="64">`}
+    ${adm ? `<label class="chk"><input type="checkbox" id="wd_en" ${w.enabled ? "checked" : ""}>Keep WiFi on</label><label class="chk" style="margin-top:0"><input type="checkbox" id="wd_hid" ${w.hidden ? "checked" : ""}>Hide the WiFi name (hidden)</label>` : ""}
+    <div class="msg" id="wd_msg"></div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px"><button class="ghost" id="wd_cancel">Wapas</button><button id="wd_save">Save</button></div>`);
+  $("wd_cancel").onclick = () => $("dlg").close();
+  $("wd_save").onclick = async () => {
+    const body = {id: w.id}, ssid = $("wd_ssid").value, key = $("wd_key") ? $("wd_key").value : "";
+    if (ssid !== w.ssid) body.ssid = ssid; if (key) body.key = key;
+    if (adm) { if ($("wd_en").checked !== w.enabled) body.enabled = $("wd_en").checked; if ($("wd_hid").checked !== w.hidden) body.hidden = $("wd_hid").checked; }
+    if (Object.keys(body).length === 1) return setMsg("wd_msg", "Nothing changed");
+    if (!confirm("Changing the WiFi will disconnect every device on it (including yours). Continue?")) return;
+    $("wd_save").disabled = true;
+    try { const j = await api("/api/wlan/set", body); toast("WiFi changed: " + j.changed.join(", "), "ok"); $("dlg").close(); setTimeout(loadWifi, 2500); }
+    catch (err) { setMsg("wd_msg", err.message); $("wd_save").disabled = false; }
+  };
+}
+
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+boot();
+</script>
+</body>
+</html>

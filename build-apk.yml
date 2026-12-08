@@ -1,0 +1,71 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, master]
+    paths: ["android-app/**", ".github/workflows/build-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Allow http (home network) and set launcher icon
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+          RES=android/app/src/main/res
+          rm -rf "$RES"/mipmap-anydpi-v26
+          for d in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $d
+            convert icon.png -resize ${2}x${2} "$RES/mipmap-$1/ic_launcher.png"
+            cp "$RES/mipmap-$1/ic_launcher.png" "$RES/mipmap-$1/ic_launcher_round.png"
+            rm -f "$RES/mipmap-$1/ic_launcher_foreground.png"
+          done
+
+      - name: Sync web assets
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android-app/android
+        run: ./gradlew assembleDebug
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk smart-wifi-manager.apk
+
+      - name: Publish APK as a release (fixed download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: android-app
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest smart-wifi-manager.apk --latest --title "Smart WiFi Manager (Android app)" --notes "Latest Android app build."
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-wifi-manager-apk
+          path: android-app/smart-wifi-manager.apk

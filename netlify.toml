@@ -1,0 +1,24 @@
+# Netlify: serves the website (static/index.html) and forwards the data requests
+# to your panel running at home (through a tunnel). Replace YOUR-PANEL-ADDRESS below.
+[build]
+  publish = "static"
+
+# 1) Data requests go to the panel at home (the browser still sees one website, so login cookies work)
+[[redirects]]
+  from = "/api/*"
+  to = "https://YOUR-PANEL-ADDRESS/api/:splat"
+  status = 200
+  force = true
+
+# 2) Android app download (the panel redirects this to the GitHub release link if APK_URL is set)
+[[redirects]]
+  from = "/download/*"
+  to = "https://YOUR-PANEL-ADDRESS/download/:splat"
+  status = 200
+  force = true
+
+# 3) The page asks for /static/... files; they live at the site root here
+[[redirects]]
+  from = "/static/*"
+  to = "/:splat"
+  status = 200

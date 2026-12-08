@@ -1,0 +1,13 @@
+{
+  "appId": "com.smartwifi.manager",
+  "appName": "Smart WiFi Manager",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
